@@ -1,0 +1,57 @@
+{
+  "name": "Enrollment - Incomplete Application Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 9 }] }
+      },
+      "id": "daily-trigger",
+      "name": "Daily 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.BACKEND_URL}}/webhooks/reminders/incomplete-applications",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "secret", "value": "={{$env.N8N_SHARED_SECRET}}" },
+            { "name": "hours", "value": "48" }
+          ]
+        },
+        "options": { "splitIntoItems": true }
+      },
+      "id": "get-incomplete",
+      "name": "Get Stale/Incomplete Applications",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "admissions@college.edu",
+        "toEmail": "={{$json.to_email}}",
+        "subject": "Finish your application to {{$json.program_name}}",
+        "text": "=Hi {{$json.to_name}},\n\nYour application to {{$json.program_name}} is still {{$json.status}}. Please log in and complete it (upload transcript + ID proof, or finish course selection) so we can review it.\n\n- Admissions Office",
+        "options": {}
+      },
+      "id": "send-reminder",
+      "name": "Send Reminder Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [440, 0],
+      "credentials": {
+        "smtp": { "id": "REPLACE_ME", "name": "College SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 9am": { "main": [[{ "node": "Get Stale/Incomplete Applications", "type": "main", "index": 0 }]] },
+    "Get Stale/Incomplete Applications": { "main": [[{ "node": "Send Reminder Email", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

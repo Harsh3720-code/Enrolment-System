@@ -1,0 +1,75 @@
+{
+  "name": "Enrollment - Admin Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 8 }] }
+      },
+      "id": "daily-trigger",
+      "name": "Daily 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.BACKEND_URL}}/auth/login",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "username", "value": "={{$env.ADMIN_EMAIL}}" },
+            { "name": "password", "value": "={{$env.ADMIN_PASSWORD}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "admin-login",
+      "name": "Admin Login",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.BACKEND_URL}}/admin/stats",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Authorization", "value": "=Bearer {{$json.access_token}}" }]
+        },
+        "options": {}
+      },
+      "id": "get-stats",
+      "name": "Get Admin Stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "automation@college.edu",
+        "toEmail": "={{$env.ADMISSIONS_TEAM_EMAIL}}",
+        "subject": "Daily enrollment digest",
+        "text": "=Total applications: {{$json.total_applications}}\nBy status: {{JSON.stringify($json.by_status)}}\n\nSeat utilization:\n{{$json.programs.map(p => `- ${p.program_name}: ${p.seats_taken}/${p.total_seats} seats, ${p.pending} pending review`).join('\\n')}}",
+        "options": {}
+      },
+      "id": "send-digest",
+      "name": "Send Digest Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [680, 0],
+      "credentials": {
+        "smtp": { "id": "REPLACE_ME", "name": "College SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 8am": { "main": [[{ "node": "Admin Login", "type": "main", "index": 0 }]] },
+    "Admin Login": { "main": [[{ "node": "Get Admin Stats", "type": "main", "index": 0 }]] },
+    "Get Admin Stats": { "main": [[{ "node": "Send Digest Email", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
