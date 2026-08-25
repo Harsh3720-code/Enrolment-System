@@ -1,0 +1,87 @@
+{
+  "name": "Enrollment - Notification Dispatch",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enrollment-notification",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Backend Ping (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 5 }]
+        }
+      },
+      "id": "schedule-fallback",
+      "name": "Every 5 Minutes (Fallback)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-40, 180]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.BACKEND_URL}}/webhooks/pending-notifications",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{$env.N8N_SHARED_SECRET}}" }]
+        },
+        "options": { "splitIntoItems": true }
+      },
+      "id": "get-pending",
+      "name": "Get Pending Notifications",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [200, 90]
+    },
+    {
+      "parameters": {
+        "fromEmail": "admissions@college.edu",
+        "toEmail": "={{$json.to_email}}",
+        "subject": "={{$json.subject}}",
+        "text": "=Hi {{$json.to_name}},\n\n{{$json.message}}\n\n- Admissions Office",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [440, 90],
+      "credentials": {
+        "smtp": { "id": "REPLACE_ME", "name": "College SMTP" }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.BACKEND_URL}}/webhooks/notifications/{{$json.id}}/mark-sent",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [{ "name": "secret", "value": "={{$env.N8N_SHARED_SECRET}}" }]
+        },
+        "options": {}
+      },
+      "id": "mark-sent",
+      "name": "Mark Notification Sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 90]
+    }
+  ],
+  "connections": {
+    "Backend Ping (Webhook)": { "main": [[{ "node": "Get Pending Notifications", "type": "main", "index": 0 }]] },
+    "Every 5 Minutes (Fallback)": { "main": [[{ "node": "Get Pending Notifications", "type": "main", "index": 0 }]] },
+    "Get Pending Notifications": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
+    "Send Email": { "main": [[{ "node": "Mark Notification Sent", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

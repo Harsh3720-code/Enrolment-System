@@ -1,0 +1,54 @@
+{
+  "name": "Enrollment - Payment Due Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 10 }] }
+      },
+      "id": "daily-trigger",
+      "name": "Daily 10am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.BACKEND_URL}}/webhooks/reminders/payment-due",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{$env.N8N_SHARED_SECRET}}" }]
+        },
+        "options": { "splitIntoItems": true }
+      },
+      "id": "get-payment-due",
+      "name": "Get Payment-Due Applications",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "admissions@college.edu",
+        "toEmail": "={{$json.to_email}}",
+        "subject": "Payment due for {{$json.program_name}}",
+        "text": "=Hi {{$json.to_name}},\n\nCongratulations again on your approval to {{$json.program_name}}! Your enrollment fee of {{$json.amount_due}} is still outstanding. Please complete payment in the student portal to secure your seat.\n\n- Admissions Office",
+        "options": {}
+      },
+      "id": "send-reminder",
+      "name": "Send Payment Reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [440, 0],
+      "credentials": {
+        "smtp": { "id": "REPLACE_ME", "name": "College SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 10am": { "main": [[{ "node": "Get Payment-Due Applications", "type": "main", "index": 0 }]] },
+    "Get Payment-Due Applications": { "main": [[{ "node": "Send Payment Reminder", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
